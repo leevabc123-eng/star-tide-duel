@@ -22,6 +22,10 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Star Tide Duel hand-in: announce the entry so local runs are easy to tell apart.
+const ENTRY_TITLE = 'Star Tide Duel';
+console.log(`${ENTRY_TITLE}: staging game/ and screenshots/ into ${out}`);
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });

@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Star Tide Duel · 星汐牌局</title>
+<style>
+  :root{
+    --bg:#0b1026; --bg2:#141b3d; --panel:rgba(255,255,255,.06);
+    --line:rgba(255,255,255,.14); --text:#eef1ff; --muted:#a9b2d8;
+    --gold:#f5c86b; --cyan:#5fd4e6; --pink:#f28bb4;
+    --fire:#e4572e; --tide:#2e86de; --forest:#2fa36b; --star:#8e6fd8;
+    --card-w:104px; --card-h:148px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+    color:var(--text); min-height:100vh;
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(95,212,230,.22), transparent 60%),
+      radial-gradient(900px 560px at 90% 0%, rgba(142,111,216,.28), transparent 60%),
+      radial-gradient(700px 500px at 50% 115%, rgba(245,200,107,.14), transparent 60%),
+      linear-gradient(160deg,var(--bg),var(--bg2) 60%,#0d1330);
+    overflow-x:hidden;
+  }
+  .stars{position:fixed;inset:0;pointer-events:none;opacity:.7}
+  .stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;animation:tw 3s ease-in-out infinite}
+  @keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
+  .wrap{max-width:1120px;margin:0 auto;padding:18px 16px 34px;position:relative}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h1{font-size:30px;margin:0;letter-spacing:2px}
+  h1 .en{font-size:14px;letter-spacing:3px;color:var(--cyan);display:block;margin-top:2px;font-weight:600}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  button{
+    font:inherit;cursor:pointer;color:var(--text);
+    background:var(--panel);border:1px solid var(--line);border-radius:999px;
+    padding:8px 16px;transition:.18s;
+  }
+  button:hover{border-color:var(--cyan);transform:translateY(-1px)}
+  button.primary{background:linear-gradient(135deg,#f5c86b,#e4572e);color:#241203;border:none;font-weight:700}
+  .scorebar{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch;margin:16px 0 10px}
+  .score{
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 16px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;backdrop-filter:blur(6px)
+  }
+  .score .who{font-size:14px;color:var(--muted)}
+  .score .num{font-size:34px;font-weight:800;line-height:1}
+  .score.me .num{color:var(--cyan)} .score.ai .num{color:var(--pink)}
+  .streak{font-size:12px;color:var(--gold);min-height:16px}
+  .tidebox{
+    background:linear-gradient(160deg,rgba(95,212,230,.16),rgba(142,111,216,.16));
+    border:1px solid var(--line);border-radius:16px;padding:10px 20px;text-align:center;min-width:230px
+  }
+  .tidebox .lab{font-size:12px;color:var(--muted);letter-spacing:2px}
+  .tidebox .cur{font-size:22px;font-weight:800;margin:2px 0}
+  .tidebox .next{font-size:12px;color:var(--muted)}
+  .table{
+    position:relative;border:1px solid var(--line);border-radius:24px;padding:18px 16px 14px;
+    background:
+      radial-gradient(600px 260px at 50% 40%, rgba(95,212,230,.10), transparent 70%),
+      linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));
+    box-shadow:inset 0 0 60px rgba(0,0,0,.35);
+  }
+  .rowlab{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px;margin:2px 4px 8px}
+  .hand{display:flex;gap:12px;justify-content:center;min-height:var(--card-h);flex-wrap:wrap}
+  .arena{display:flex;align-items:center;justify-content:center;gap:26px;margin:14px 0 6px;min-height:calc(var(--card-h) + 8px)}
+  .slot{text-align:center}
+  .slot .cap{font-size:12px;color:var(--muted);margin-top:6px;letter-spacing:2px}
+  .vs{font-size:22px;font-weight:800;color:var(--gold);text-shadow:0 0 18px rgba(245,200,107,.6)}
+  .empty{
+    width:var(--card-w);height:var(--card-h);border:2px dashed rgba(255,255,255,.22);border-radius:14px;
+    display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;background:rgba(255,255,255,.03)
+  }
+  .card{
+    width:var(--card-w);height:var(--card-h);border-radius:14px;position:relative;flex:0 0 auto;
+    padding:8px 10px;color:#fff;user-select:none;
+    box-shadow:0 10px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.35);
+    border:1px solid rgba(255,255,255,.35);
+    display:flex;flex-direction:column;justify-content:space-between;
+    transition:transform .18s, box-shadow .18s;
+  }
+  .card.fire{background:linear-gradient(155deg,#f07b4a,#c33d17)}
+  .card.tide{background:linear-gradient(155deg,#4aa3e8,#1c5fa8)}
+  .card.forest{background:linear-gradient(155deg,#45bd85,#1c7350)}
+  .card.star{background:linear-gradient(155deg,#a98ae8,#5f439e)}
+  .card .top{display:flex;justify-content:space-between;align-items:flex-start}
+  .card .val{font-size:30px;font-weight:900;line-height:1;text-shadow:0 2px 6px rgba(0,0,0,.35)}
+  .card .suitname{font-size:12px;font-weight:700;opacity:.95;text-align:right;line-height:1.25}
+  .card .icon{align-self:center;width:52px;height:52px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+  .card .eff{align-self:center;font-size:12px;background:rgba(0,0,0,.28);padding:2px 10px;border-radius:999px}
+  .card .tideflag{
+    position:absolute;top:-9px;right:-7px;background:var(--gold);color:#241203;font-size:11px;font-weight:800;
+    padding:2px 8px;border-radius:999px;box-shadow:0 4px 10px rgba(0,0,0,.4);transform:rotate(6deg)
+  }
+  .card.playable{cursor:pointer}
+  .card.playable:hover{transform:translateY(-14px) rotate(-1deg);box-shadow:0 20px 34px rgba(0,0,0,.5),0 0 0 2px var(--gold)}
+  .card.selected{transform:translateY(-18px);box-shadow:0 22px 36px rgba(0,0,0,.55),0 0 0 3px var(--gold)}
+  .card.back{
+    background:
+      repeating-linear-gradient(45deg,rgba(255,255,255,.08) 0 8px,transparent 8px 16px),
+      linear-gradient(155deg,#2a3468,#161d42);
+    align-items:center;justify-content:center;font-size:34px;color:var(--gold)
+  }
+  .card.deal{animation:deal .45s cubic-bezier(.2,.9,.3,1.2) both}
+  @keyframes deal{from{opacity:0;transform:translateY(-34px) rotate(-6deg) scale(.8)}to{opacity:1;transform:none}}
+  .card.flip{animation:flip .5s ease both}
+  @keyframes flip{0%{transform:rotateY(90deg) scale(.9)}100%{transform:none}}
+  .card.win{box-shadow:0 0 0 3px var(--gold),0 0 34px rgba(245,200,107,.75)}
+  .card.lose{filter:saturate(.45) brightness(.75)}
+  .msg{text-align:center;font-size:17px;min-height:26px;margin:10px 0 2px;font-weight:600}
+  .msg .hl{color:var(--gold)}
+  .controls{display:flex;justify-content:center;gap:10px;margin:10px 0 4px;flex-wrap:wrap}
+  .controls button{padding:10px 26px;font-size:16px}
+  button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .lower{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin-top:16px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px;backdrop-filter:blur(6px)}
+  .panel h2{font-size:16px;margin:0 0 8px;letter-spacing:1px}
+  .panel p,.panel li{font-size:13.5px;line-height:1.75;color:#d6dcf7;margin:4px 0}
+  .panel ul{margin:4px 0;padding-left:18px}
+  #log{height:168px;overflow-y:auto;font-size:13px;line-height:1.9;color:#cfd7f5;padding-right:6px}
+  #log .r{color:var(--muted)} #log .good{color:#7fe3b1} #log .bad{color:#ff9db1}
+  .overlay{
+    position:fixed;inset:0;background:rgba(5,8,24,.78);display:none;align-items:center;justify-content:center;z-index:20;padding:16px
+  }
+  .overlay.show{display:flex}
+  .dialog{
+    background:linear-gradient(165deg,#1c2450,#111736);border:1px solid var(--line);border-radius:22px;
+    padding:30px 36px;text-align:center;max-width:520px;width:100%;box-shadow:0 30px 80px rgba(0,0,0,.6);
+    animation:pop .35s cubic-bezier(.2,.9,.3,1.3) both
+  }
+  @keyframes pop{from{opacity:0;transform:scale(.85) translateY(16px)}to{opacity:1;transform:none}}
+  .dialog .big{font-size:40px;margin:0 0 6px}
+  .dialog .final{font-size:22px;color:var(--gold);font-weight:800;margin:8px 0 4px}
+  .dialog p{color:var(--muted);line-height:1.7}
+  .title-cards{display:flex;gap:10px;justify-content:center;margin:18px 0 6px}
+  .title-cards .card{width:76px;height:108px;cursor:default}
+  .title-cards .card .icon{width:36px;height:36px}
+  .title-cards .card .val{font-size:22px}
+  .confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:30;pointer-events:none;animation:fall linear both}
+  @keyframes fall{to{transform:translateY(108vh) rotate(720deg);opacity:.15}}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:18px}
+  @media (max-width:760px){
+    :root{--card-w:76px;--card-h:110px}
+    h1{font-size:23px}.scorebar{grid-template-columns:1fr 1fr}.tidebox{grid-column:1/-1;order:-1}
+    .lower{grid-template-columns:1fr}.card .val{font-size:23px}.card .icon{width:38px;height:38px}
+    .arena{gap:14px}
+  }
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="wrap">
+  <header>
+    <h1>星汐牌局<span class="en">STAR TIDE DUEL</span></h1>
+    <div class="btns">
+      <button id="soundBtn" type="button">🔊 Sound on</button>
+      <button id="rulesBtn" type="button">How to play 玩法</button>
+      <button id="restartBtn" type="button" class="primary">New game 重新开局</button>
+    </div>
+  </header>
+
+  <div class="scorebar">
+    <div class="score me">
+      <div><div class="who">You · Stargazer 你</div><div class="streak" id="myStreak"></div></div>
+      <div class="num" id="myScore">0</div>
+    </div>
+    <div class="tidebox">
+      <div class="lab">TIDE 本回合潮汐 · Round <span id="roundNow">1</span>/<span id="roundMax">12</span></div>
+      <div class="cur" id="tideNow">—</div>
+      <div class="next" id="tideNext">Next tide 下一潮汐：—</div>
+    </div>
+    <div class="score ai">
+      <div class="num" id="aiScore">0</div>
+      <div style="text-align:right"><div class="who">AI · Tide Watcher</div><div class="streak" id="aiStreak"></div></div>
+    </div>
+  </div>
+
+  <div class="table">
+    <div class="rowlab"><span>AI hand AI 手牌</span><span>Deck left 牌堆剩余 <b id="deckCount">0</b></span></div>
+    <div class="hand" id="aiHand"></div>
+
+    <div class="arena">
+      <div class="slot"><div id="mySlot"><div class="empty">Your card</div></div><div class="cap">YOU 你</div></div>
+      <div class="vs">VS</div>
+      <div class="slot"><div id="aiSlot"><div class="empty">AI card</div></div><div class="cap">AI</div></div>
+    </div>
+
+    <div class="msg" id="msg">Pick a card, then press Play. 选一张手牌，再点「出牌」。</div>
+    <div class="controls">
+      <button id="playBtn" type="button" class="primary" disabled>Play 出牌</button>
+      <button id="hintBtn" type="button">Hint 支招</button>
+    </div>
+
+    <div class="rowlab"><span>Your hand 你的手牌 (click, or keys 1–5)</span><span>“Tide +3” cards are stronger this round</span></div>
+    <div class="hand" id="myHand"></div>
+  </div>
+
+  <div class="lower">
+    <div class="panel">
+      <h2>How to play 玩法速览</h2>
+      <ul>
+        <li><b>12 rounds</b>, 5 cards each. Both sides reveal one card at the same time, then draw back up. 共 12 回合，同时亮牌比大小。</li>
+        <li>Power = value + bonuses: <b>tide suit +3</b>; <b>counter suit +2</b> (Flame &gt; Forest &gt; Tide &gt; Flame; Star is stronger but gets no bonuses). 战力 = 点数 + 潮汐 +3 / 克制 +2。</li>
+        <li>Winner scores the <b>power difference</b> (min 1); winning with the tide suit adds <b>+2</b>; a 3+ win streak adds <b>+1</b> per win. Draws give both 1 point.</li>
+        <li>The tide rotates every round and the next tide is always previewed — save the right suit for its tide. 盯住下一潮汐，留牌等潮。</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h2>Match log 对局记录</h2>
+      <div id="log"></div>
+    </div>
+  </div>
+  <footer>Original game · all card art drawn with CSS/SVG · no external assets · plays offline 原创游戏 · 离线可玩</footer>
+</div>
+
+<div class="overlay show" id="titleOverlay">
+  <div class="dialog">
+    <p class="big">✦ 星汐牌局 ✦</p>
+    <div class="final">STAR TIDE DUEL</div>
+    <div class="title-cards" id="titleCards"></div>
+    <p>Ride the rotating tide. Out-read the Tide Watcher over 12 rounds of simultaneous card play — timing beats raw strength.<br>
+    潮汐每回合轮换，12 回合同时出牌，赢在时机，不在蛮力。</p>
+    <button id="startBtn" type="button" class="primary" style="padding:12px 40px;font-size:17px">Start duel 开始对局</button>
+    <p style="font-size:12px">Mouse or keys 1–5 + Enter · 鼠标或键盘 1–5 + 回车</p>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <div class="dialog">
+    <p class="big" id="endTitle">🏆</p>
+    <div class="final" id="endScore"></div>
+    <p id="endText"></p>
+    <button id="againBtn" type="button" class="primary" style="padding:11px 34px;font-size:16px">Play again 再来一局</button>
+  </div>
+</div>
+
+<div class="overlay" id="rulesOverlay">
+  <div class="dialog" style="text-align:left">
+    <h2 style="margin-top:0">How to play 玩法说明</h2>
+    <p><b>Deck 牌组：</b>36 cards, four suits — Flame 焰🔥, Tide 潮🌊, Forest 森🌿 (1–9) and Star 星✦ (4–9, stronger, no bonuses).</p>
+    <p><b>Power 战力：</b>value + tide bonus (this round's tide suit +3) + counter bonus (Flame &gt; Forest &gt; Tide &gt; Flame, +2).</p>
+    <p><b>Scoring 计分：</b>winner gains the power difference (min 1); tide-suit win +2; 3+ streak +1 per win; draw = 1 point each.</p>
+    <p><b>Strategy 策略：</b>big cards win by more but are one-shot; small cards bait out monsters. Watch the next tide and hold that suit until it turns.</p>
+    <div style="text-align:center;margin-top:14px"><button id="closeRules" type="button" class="primary">Got it 知道了</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Pure game logic (testable in Node) ================= */
+var SUITS = {
+  fire:   { name: "焰", en: "Flame",  color: "#e4572e" },
+  tide:   { name: "潮", en: "Tide",   color: "#2e86de" },
+  forest: { name: "森", en: "Forest", color: "#2fa36b" },
+  star:   { name: "星", en: "Star",   color: "#8e6fd8" }
+};
+var TIDE_ORDER = ["fire", "tide", "forest"];           // Star never takes the tide
+var BEATS = { fire: "forest", forest: "tide", tide: "fire" };
+var TOTAL_ROUNDS = 12, HAND_SIZE = 5;
+
+/* Small seeded RNG so demo/screenshot runs are reproducible (?seed=123). */
+function mulberry32(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildDeck() {
+  var deck = [], id = 0;
+  ["fire", "tide", "forest"].forEach(function (s) {
+    for (var v = 1; v <= 9; v++) deck.push({ id: id++, suit: s, value: v });
+  });
+  for (var v2 = 4; v2 <= 9; v2++) deck.push({ id: id++, suit: "star", value: v2 });
+  [7, 8, 9].forEach(function (v3) { deck.push({ id: id++, suit: "star", value: v3 }); });
+  return deck; // 36 cards
+}
+function shuffle(arr, rng) {
+  rng = rng || Math.random;
+  for (var i = arr.length - 1; i > 0; i--) {
+    var j = Math.floor(rng() * (i + 1)), t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+function tideForRound(round) { return TIDE_ORDER[(round - 1) % 3]; }
+function power(card, foeCard, tide) {
+  var p = card.value;
+  if (card.suit === tide) p += 3;
+  if (foeCard && BEATS[card.suit] === foeCard.suit) p += 2;
+  return p;
+}
+/* Settle one round -> {winner:'me'|'ai'|'draw', myPower, aiPower, myGain, aiGain} */
+function settle(myCard, aiCard, tide, myStreak, aiStreak) {
+  var mp = power(myCard, aiCard, tide), ap = power(aiCard, myCard, tide);
+  var r = { myPower: mp, aiPower: ap, myGain: 0, aiGain: 0, winner: "draw" };
+  if (mp === ap) { r.myGain = 1; r.aiGain = 1; return r; }
+  var diff = Math.max(1, Math.abs(mp - ap));
+  if (mp > ap) {
+    r.winner = "me";
+    r.myGain = diff + (myCard.suit === tide ? 2 : 0) + (myStreak >= 2 ? 1 : 0);
+  } else {
+    r.winner = "ai";
+    r.aiGain = diff + (aiCard.suit === tide ? 2 : 0) + (aiStreak >= 2 ? 1 : 0);
+  }
+  return r;
+}
+/* AI pick: never peeks at the player's hand. It weighs expected gain against
+   the cost of spending a big card, holds next-tide cards, pushes when behind
+   and goes all-in near the end. */
+function aiChoose(hand, tide, nextTide, scoreDiff, round, rng) {
+  rng = rng || Math.random;
+  var aggression = scoreDiff < -6 ? 1.25 : (scoreDiff > 6 ? 0.85 : 1);
+  var best = null, bestScore = -Infinity;
+  hand.forEach(function (card) {
+    var p = power(card, null, tide);
+    var winProb = Math.max(0, Math.min(1, (p - 2) / 11));
+    var expGain = winProb * (1 + Math.max(0, p - 7) * 0.55) * aggression;
+    var cost = card.value * 0.16;
+    if (card.suit === nextTide && card.value >= 5) cost += 1.1;
+    if (card.suit === tide) expGain += 0.7;
+    var s = expGain - cost + rng() * 0.55;
+    if (round >= TOTAL_ROUNDS - 1) s = p + rng() * 0.3;
+    if (s > bestScore) { bestScore = s; best = card; }
+  });
+  return best;
+}
+/* Hint for the player; also plays the demo/auto mode. Same no-peek rule. */
+function hintChoose(hand, tide, nextTide) {
+  var sorted = hand.slice().sort(function (a, b) {
+    return power(a, null, tide) - power(b, null, tide);
+  });
+  var tideCards = sorted.filter(function (c) { return c.suit === tide; });
+  if (tideCards.length) {
+    var mid = tideCards[Math.floor(tideCards.length / 2)];
+    return { card: mid, why: "It rides the tide (+3) and a tide win pays +2 more. 它吃潮汐 +3，赢了还额外 +2 分。" };
+  }
+  var keep = sorted.filter(function (c) { return c.suit === nextTide && c.value >= 6; });
+  var pool = sorted.filter(function (c) { return keep.indexOf(c) === -1; });
+  var pick = pool.length ? pool[Math.floor(pool.length / 2)] : sorted[0];
+  return { card: pick, why: "No tide card this round — probe with a mid card, keep the big ones and next tide's suit. 出张中等的探路，大牌先留着。" };
+}
+/* Weak play for demo-loss screenshots: always dump the lowest-power card. */
+function weakChoose(hand, tide) {
+  return hand.slice().sort(function (a, b) {
+    return power(a, null, tide) - power(b, null, tide);
+  })[0];
+}
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { SUITS, TIDE_ORDER, BEATS, TOTAL_ROUNDS, HAND_SIZE,
+    mulberry32, buildDeck, shuffle, tideForRound, power, settle,
+    aiChoose, hintChoose, weakChoose };
+}
+
+/* ================= UI layer ================= */
+if (typeof document !== "undefined") (function () {
+  var ICONS = {
+    fire: '<svg class="icon" viewBox="0 0 64 64"><path d="M32 4c3 12 16 16 16 30a16 16 0 1 1-32 0c0-8 5-12 8-18 1 5 4 7 6 8-1-8 0-14 2-20z" fill="#ffd9a0"/><path d="M32 30c2 6 8 8 8 14a8 8 0 1 1-16 0c0-6 6-8 8-14z" fill="#fff3d6"/></svg>',
+    tide: '<svg class="icon" viewBox="0 0 64 64"><path d="M6 26c7-8 14-8 21 0s14 8 21 0 8-6 10-4v10c-7 8-14 8-21 0s-14-8-21 0-8 6-10 4z" fill="#cdeaff"/><path d="M6 42c7-8 14-8 21 0s14 8 21 0 8-6 10-4v10c-7 8-14 8-21 0s-14-8-21 0-8 6-10 4z" fill="#eaf7ff" opacity=".85"/></svg>',
+    forest: '<svg class="icon" viewBox="0 0 64 64"><path d="M32 4C46 14 52 28 48 44c-3 10-10 15-16 16C26 59 19 54 16 44 12 28 18 14 32 4z" fill="#c9f2d8"/><path d="M32 12v44M32 26l10-8M32 38l12-9M32 26l-10-8M32 38l-12-9" stroke="#1c7350" stroke-width="3" fill="none" stroke-linecap="round"/></svg>',
+    star: '<svg class="icon" viewBox="0 0 64 64"><path d="M32 3l7.5 19.5L60 24l-15.5 13.5L49 58 32 46.5 15 58l4.5-20.5L4 24l20.5-1.5z" fill="#ffe9a8" stroke="#fff6d8" stroke-width="2"/></svg>'
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+  var seed = params.has("seed") ? Number(params.get("seed")) : null;
+  var rng = seed != null && isFinite(seed) ? mulberry32(seed) : Math.random;
+  var auto = params.get("auto");           // "win" | "loss" | "table" demo modes
+  var state = null, soundOn = true, audioCtx = null, started = false;
+
+  var stars = $("stars"), sh = "";
+  for (var i = 0; i < 90; i++) {
+    sh += '<i style="left:' + (rng() * 100) + '%;top:' + (rng() * 100) +
+      '%;animation-delay:' + (rng() * 3) + 's"></i>';
+  }
+  stars.innerHTML = sh;
+
+  function beep(freq, dur, type, vol, when) {
+    if (!soundOn || auto) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var t = audioCtx.currentTime + (when || 0);
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol || 0.12, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + dur);
+    } catch (e) { /* silent without audio */ }
+  }
+  function snd(name) {
+    if (name === "pick") beep(660, .08, "triangle", .08);
+    if (name === "play") { beep(440, .12, "triangle", .12); beep(880, .14, "triangle", .1, .07); }
+    if (name === "win") [523, 659, 784].forEach(function (f, k) { beep(f, .18, "triangle", .13, k * .09); });
+    if (name === "lose") [392, 330, 262].forEach(function (f, k) { beep(f, .2, "sine", .11, k * .1); });
+    if (name === "draw") beep(520, .16, "sine", .1);
+    if (name === "end") [523, 659, 784, 1046].forEach(function (f, k) { beep(f, .3, "triangle", .14, k * .13); });
+  }
+
+  function cardHTML(card, opts) {
+    opts = opts || {};
+    var tide = state ? tideForRound(state.round) : null;
+    var flag = (opts.showFlag && card.suit === tide) ? '<span class="tideflag">Tide +3 潮汐</span>' : "";
+    return '<div class="card ' + card.suit + (opts.cls ? " " + opts.cls : "") + '"' +
+      (opts.dataId != null ? ' data-id="' + opts.dataId + '"' : "") + '>' + flag +
+      '<div class="top"><span class="val">' + card.value + '</span>' +
+      '<span class="suitname">' + SUITS[card.suit].en + '<br>' + SUITS[card.suit].name + '</span></div>' +
+      ICONS[card.suit] +
+      '<div class="eff">Power 战力 ' + power(card, null, tide) + '</div></div>';
+  }
+  function log(html) {
+    var el = $("log");
+    el.innerHTML += "<div>" + html + "</div>";
+    el.scrollTop = el.scrollHeight;
+  }
+  function render(animDeal) {
+    var tide = tideForRound(state.round), next = tideForRound(state.round + 1);
+    $("myScore").textContent = state.myScore;
+    $("aiScore").textContent = state.aiScore;
+    $("roundNow").textContent = Math.min(state.round, TOTAL_ROUNDS);
+    $("roundMax").textContent = TOTAL_ROUNDS;
+    $("deckCount").textContent = state.deck.length;
+    $("tideNow").innerHTML = '<span style="color:' + SUITS[tide].color + '">●</span> ' +
+      SUITS[tide].en + " tide " + SUITS[tide].name + "之潮";
+    $("tideNext").textContent = state.round >= TOTAL_ROUNDS ? "Final round — all in! 最后一回合！" :
+      "Next tide 下一潮汐：" + SUITS[next].en + " " + SUITS[next].name + "之潮";
+    $("myStreak").textContent = state.myStreak >= 2 ? "🔥 " + state.myStreak + " win streak 连胜" : "";
+    $("aiStreak").textContent = state.aiStreak >= 2 ? "🔥 " + state.aiStreak + " win streak 连胜" : "";
+
+    $("aiHand").innerHTML = state.aiHand.map(function (_, k) {
+      return '<div class="card back' + (animDeal ? " deal" : "") + '" style="animation-delay:' + (k * 60) + 'ms">✦</div>';
+    }).join("");
+
+    $("myHand").innerHTML = state.myHand.map(function (c, k) {
+      var cls = "playable" + (animDeal ? " deal" : "") +
+        (state.selected === c.id ? " selected" : "");
+      return cardHTML(c, { cls: cls, dataId: c.id, showFlag: true })
+        .replace('class="card', 'style="animation-delay:' + (k * 60) + 'ms" class="card');
+    }).join("");
+
+    Array.prototype.forEach.call(document.querySelectorAll("#myHand .card"), function (el) {
+      el.addEventListener("click", function () {
+        selectCard(Number(el.getAttribute("data-id")));
+      });
+    });
+  }
+  function selectCard(id) {
+    if (!started || state.busy || state.over) return;
+    state.selected = id;
+    snd("pick"); render(false);
+    $("playBtn").disabled = false;
+    var c = state.myHand.filter(function (x) { return x.id === id; })[0];
+    if (c) $("msg").innerHTML = "Selected <b>" + SUITS[c.suit].en + " " + c.value +
+      "</b> — press Play. 已选，点「出牌」亮牌。";
+  }
+
+  function newGame() {
+    var deck = shuffle(buildDeck(), rng);
+    state = {
+      deck: deck, myHand: deck.splice(0, HAND_SIZE), aiHand: deck.splice(0, HAND_SIZE),
+      round: 1, myScore: 0, aiScore: 0, myStreak: 0, aiStreak: 0,
+      selected: null, busy: false, over: false
+    };
+    $("log").innerHTML = "";
+    $("mySlot").innerHTML = '<div class="empty">Your card</div>';
+    $("aiSlot").innerHTML = '<div class="empty">AI card</div>';
+    $("endOverlay").classList.remove("show");
+    $("playBtn").disabled = true;
+    $("msg").textContent = "New duel! Pick a card, then press Play. 新局开始，选牌出牌。";
+    log('<span class="r">— New duel, 12 rounds 新对局 —</span>');
+    render(true);
+  }
+
+  function playRound() {
+    if (state.busy || state.over || state.selected == null) return;
+    state.busy = true; $("playBtn").disabled = true;
+    var tide = tideForRound(state.round), next = tideForRound(state.round + 1);
+    var myCard = state.myHand.filter(function (c) { return c.id === state.selected; })[0];
+    var aiCard = aiChoose(state.aiHand, tide, next, state.aiScore - state.myScore, state.round, rng);
+    state.myHand = state.myHand.filter(function (c) { return c.id !== myCard.id; });
+    state.aiHand = state.aiHand.filter(function (c) { return c.id !== aiCard.id; });
+    state.selected = null;
+    snd("play");
+    $("mySlot").innerHTML = cardHTML(myCard, { cls: "flip" });
+    $("aiSlot").innerHTML = '<div class="card back flip">✦</div>';
+    render(false);
+
+    setTimeout(function () {
+      var r = settle(myCard, aiCard, tide, state.myStreak, state.aiStreak);
+      var myCls = r.winner === "me" ? "win" : (r.winner === "ai" ? "lose" : "");
+      var aiCls = r.winner === "ai" ? "win" : (r.winner === "me" ? "lose" : "");
+      $("mySlot").innerHTML = cardHTML(myCard, { cls: myCls });
+      $("aiSlot").innerHTML = cardHTML(aiCard, { cls: "flip " + aiCls });
+      state.myScore += r.myGain; state.aiScore += r.aiGain;
+      if (r.winner === "me") { state.myStreak++; state.aiStreak = 0; }
+      else if (r.winner === "ai") { state.aiStreak++; state.myStreak = 0; }
+      else { state.myStreak = 0; state.aiStreak = 0; }
+
+      var desc = SUITS[myCard.suit].en + " " + myCard.value + " (" + r.myPower + ") vs " +
+        SUITS[aiCard.suit].en + " " + aiCard.value + " (" + r.aiPower + ")";
+      if (r.winner === "me") {
+        snd("win");
+        $("msg").innerHTML = '🎉 You win the round, <span class="hl">+' + r.myGain + " pts</span>! 你赢了这一回合！";
+        log('<span class="r">R' + state.round + '</span> ' + desc + ' <span class="good">You +' + r.myGain + "</span>");
+      } else if (r.winner === "ai") {
+        snd("lose");
+        $("msg").innerHTML = 'AI wins the round, <span class="hl">+' + r.aiGain + " pts</span>. AI 赢了这一回合。";
+        log('<span class="r">R' + state.round + '</span> ' + desc + ' <span class="bad">AI +' + r.aiGain + "</span>");
+      } else {
+        snd("draw");
+        $("msg").innerHTML = "Draw — 1 point each. 平局，双方各 +1 分。";
+        log('<span class="r">R' + state.round + "</span> " + desc + " draw 平局");
+      }
+      render(false);
+
+      setTimeout(function () {
+        if (auto === "table" && state.round >= 5) return; // hold the revealed table for the shot
+        if (state.round >= TOTAL_ROUNDS) { endGame(); return; }
+        state.round++;
+        if (state.deck.length) state.myHand.push(state.deck.pop());
+        if (state.deck.length) state.aiHand.push(state.deck.pop());
+        state.busy = false;
+        $("mySlot").innerHTML = '<div class="empty">Your card</div>';
+        $("aiSlot").innerHTML = '<div class="empty">AI card</div>';
+        $("msg").textContent = "Round " + state.round + ": " + SUITS[tideForRound(state.round)].en +
+          " tide is in. 第 " + state.round + " 回合，选牌吧。";
+        render(true);
+        if (auto === "win" || auto === "loss") setTimeout(autoStep, 120);
+      }, auto ? 260 : 1500);
+    }, auto ? 180 : 650);
+  }
+
+  function endGame() {
+    state.over = true; state.busy = false;
+    var win = state.myScore > state.aiScore, draw = state.myScore === state.aiScore;
+    $("endTitle").textContent = win ? "🏆 You win! 你赢了！" : (draw ? "🤝 Draw 平局" : "🌊 AI wins AI 获胜");
+    $("endScore").textContent = "You 你 " + state.myScore + " : " + state.aiScore + " AI";
+    $("endText").textContent = win ? "The tide obeyed you, Stargazer. Rematch? 潮汐听你的指挥，再来一局守擂？" :
+      (draw ? "Dead even — neither star nor tide prevailed. 势均力敌，再来一局分胜负？" :
+              "The Watcher read you well. Check your tide timing and run it back. 守望者棋高一着，复盘留牌时机再战！");
+    $("endOverlay").classList.add("show");
+    snd("end");
+    log('<span class="r">— Duel over 对局结束 ' + state.myScore + " : " + state.aiScore + " —</span>");
+    document.title = "Star Tide Duel — " + (win ? "WIN" : draw ? "DRAW" : "LOSS") +
+      " " + state.myScore + ":" + state.aiScore;
+    if (win) {
+      var colors = ["#f5c86b", "#5fd4e6", "#f28bb4", "#8e6fd8", "#2fa36b"];
+      for (var i = 0; i < 70; i++) {
+        var d = document.createElement("div");
+        d.className = "confetti";
+        d.style.left = (rng() * 100) + "vw";
+        d.style.background = colors[i % colors.length];
+        d.style.animationDuration = (2 + rng() * 2) + "s";
+        d.style.animationDelay = (rng() * .6) + "s";
+        document.body.appendChild(d);
+        (function (el) { setTimeout(function () { el.remove(); }, 5200); })(d);
+      }
+    }
+  }
+
+  /* Demo driver for screenshots: plays real rounds through the same UI.
+     auto=win uses the hint engine, auto=loss dumps the weakest card,
+     auto=table stops mid-match with both arena cards revealed. */
+  function autoStep() {
+    if (state.over) return;
+    var tide = tideForRound(state.round), next = tideForRound(state.round + 1);
+    var pick = auto === "loss" ? weakChoose(state.myHand, tide)
+                               : hintChoose(state.myHand, tide, next).card;
+    state.selected = pick.id;
+    render(false);
+    setTimeout(playRound, 120);
+  }
+
+  $("playBtn").addEventListener("click", playRound);
+  $("restartBtn").addEventListener("click", function () {
+    $("titleOverlay").classList.remove("show"); started = true; newGame();
+  });
+  $("againBtn").addEventListener("click", newGame);
+  $("startBtn").addEventListener("click", function () {
+    $("titleOverlay").classList.remove("show"); started = true; snd("play");
+  });
+  $("hintBtn").addEventListener("click", function () {
+    if (!started || state.busy || state.over) return;
+    var h = hintChoose(state.myHand, tideForRound(state.round), tideForRound(state.round + 1));
+    state.selected = h.card.id; snd("pick"); render(false);
+    $("playBtn").disabled = false;
+    $("msg").innerHTML = "Hint 支招：<b>" + SUITS[h.card.suit].en + " " + h.card.value + "</b>. " + h.why;
+  });
+  $("soundBtn").addEventListener("click", function () {
+    soundOn = !soundOn;
+    this.textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
+    if (soundOn) snd("pick");
+  });
+  $("rulesBtn").addEventListener("click", function () { $("rulesOverlay").classList.add("show"); });
+  $("closeRules").addEventListener("click", function () { $("rulesOverlay").classList.remove("show"); });
+  document.addEventListener("keydown", function (e) {
+    if ($("titleOverlay").classList.contains("show")) {
+      if (e.key === "Enter" || e.key === " ") $("startBtn").click();
+      return;
+    }
+    if (e.key >= "1" && e.key <= "5") {
+      var c = state.myHand[Number(e.key) - 1];
+      if (c) selectCard(c.id);
+    } else if (e.key === "Enter") {
+      if (state.over) newGame();
+      else if (state.selected != null) playRound();
+    }
+  });
+
+  /* Title-screen sample cards, one per suit. */
+  state = { round: 1 };
+  $("titleCards").innerHTML = [
+    { id: 901, suit: "fire", value: 8 }, { id: 902, suit: "tide", value: 7 },
+    { id: 903, suit: "forest", value: 9 }, { id: 904, suit: "star", value: 9 }
+  ].map(function (c) { return cardHTML(c, {}); }).join("");
+
+  newGame();
+  if (auto) {
+    $("titleOverlay").classList.remove("show");
+    started = true;
+    if (auto === "table") {
+      /* Play 4 real rounds, then reveal round 5 and hold for the shot. */
+      var played = 0;
+      var stepTable = function () {
+        if (played >= 4 || state.over) {
+          var tide = tideForRound(state.round), next = tideForRound(state.round + 1);
+          state.selected = hintChoose(state.myHand, tide, next).card.id;
+          render(false);
+          setTimeout(playRound, 150);
+          return;
+        }
+        played++;
+        var t2 = tideForRound(state.round), n2 = tideForRound(state.round + 1);
+        state.selected = hintChoose(state.myHand, t2, n2).card.id;
+        render(false);
+        setTimeout(playRound, 100);
+        setTimeout(stepTable, 900);
+      };
+      setTimeout(stepTable, 200);
+    } else {
+      setTimeout(autoStep, 200);
+    }
+  }
+})();
+</script>
+</body>
+</html>
